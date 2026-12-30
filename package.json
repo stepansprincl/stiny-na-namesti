@@ -1,0 +1,12 @@
+{
+  "name": "stiny-na-namesti",
+  "version": "1.0.0",
+  "description": "Online multiplayerová špionážní hra na schovávanou v davu (Stíny na náměstí)",
+  "type": "module",
+  "scripts": {
+    "start": "node server/index.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

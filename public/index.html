@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Stíny na náměstí</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- Úvodní obrazovka -->
+  <div id="titleScreen" class="overlay">
+    <div class="card title-card">
+      <div class="badge">ŠPIONÁŽNÍ MULTIPLAYER • 2–8 HRÁČŮ</div>
+      <h1>Stíny na náměstí</h1>
+      <p class="subtitle">
+        Spadni v davu civilistů a doruč tajné zásilky — nebo jako odstřelovač sleduj každý podezřelý pohyb ze střechy.
+      </p>
+
+      <div class="form-group">
+        <label for="playerNameInput">Tvé krycí jméno</label>
+        <input id="playerNameInput" type="text" maxlength="18" placeholder="např. Josef" autocomplete="off" />
+      </div>
+
+      <div class="actions-row">
+        <button id="createRoomBtn" class="btn btn-primary">Vytvořit místnost</button>
+      </div>
+
+      <div class="divider"><span>nebo se připoj kódem</span></div>
+
+      <div class="join-row">
+        <input id="roomCodeInput" type="text" maxlength="4" placeholder="KÓD" autocomplete="off" />
+        <button id="joinRoomBtn" class="btn btn-secondary">Připojit se</button>
+      </div>
+
+      <div id="titleError" class="error-box hidden"></div>
+    </div>
+  </div>
+
+  <!-- Lobby místnosti -->
+  <div id="lobbyScreen" class="overlay hidden">
+    <div class="card lobby-card">
+      <div class="lobby-header">
+        <div>
+          <div class="badge">TAJNÁ MÍSTNOST</div>
+          <h2>Kód: <span id="lobbyCode">----</span></h2>
+        </div>
+        <div class="lobby-header-actions">
+          <button id="copyInviteBtn" class="btn btn-small">Kopírovat odkaz</button>
+          <button id="leaveRoomBtn" class="btn btn-small btn-danger">Odejít</button>
+        </div>
+      </div>
+
+      <div class="lobby-grid">
+        <!-- Seznam hráčů -->
+        <section class="lobby-panel">
+          <h3>Hráči (<span id="playerCount">0</span>/8)</h3>
+          <div id="playersList" class="players-list"></div>
+          <p class="hint">Role odstřelovače se po kole automaticky střídá (host ji může změnit kliknutím na hráče).</p>
+
+          <div id="hostSettings" class="settings-box hidden">
+            <h3>Nastavení kola</h3>
+            <div class="setting-row">
+              <label for="settingDuration">Délka kola</label>
+              <select id="settingDuration">
+                <option value="150">2:30 min</option>
+                <option value="210" selected>3:30 min</option>
+                <option value="270">4:30 min</option>
+                <option value="330">5:30 min</option>
+              </select>
+            </div>
+            <div class="setting-row">
+              <label for="settingCrowd">Počet civilistů</label>
+              <select id="settingCrowd">
+                <option value="70">70 (přehledné)</option>
+                <option value="95" selected>95 (živé město)</option>
+                <option value="125">125 (hustý dav)</option>
+              </select>
+            </div>
+            <div class="setting-row">
+              <label for="settingTasks">Cílový počet zásilek</label>
+              <select id="settingTasks">
+                <option value="0" selected>Automaticky</option>
+                <option value="3">3 zásilky</option>
+                <option value="5">5 zásilek</option>
+                <option value="7">7 zásilek</option>
+                <option value="9">9 zásilek</option>
+              </select>
+            </div>
+            <div class="setting-row">
+              <label for="settingSnipers">Odstřelovači (od 6 hráčů)</label>
+              <select id="settingSnipers">
+                <option value="1" selected>1 odstřelovač</option>
+                <option value="2">2 odstřelovači</option>
+              </select>
+            </div>
+            <div class="setting-row checkbox-row">
+              <label><input id="settingRotate" type="checkbox" checked /> Střídat odstřelovače</label>
+            </div>
+          </div>
+        </section>
+
+        <!-- Výběr schopností -->
+        <section class="lobby-panel">
+          <h3>Schopnost jako Tajný agent</h3>
+          <div id="agentLoadoutGrid" class="loadout-grid"></div>
+
+          <h3 class="mt">Schopnost jako Odstřelovač</h3>
+          <div id="sniperLoadoutGrid" class="loadout-grid"></div>
+        </section>
+      </div>
+
+      <div class="lobby-footer">
+        <div id="lobbyStatus" class="lobby-status">Čekání na hostitele…</div>
+        <button id="startRoundBtn" class="btn btn-primary hidden">Spustit kolo</button>
+      </div>
+      <div id="lobbyError" class="error-box hidden"></div>
+    </div>
+  </div>
+
+  <!-- In-game HUD -->
+  <div id="hud" class="hud hidden">
+    <!-- Horní lišta -->
+    <div class="hud-top">
+      <div class="hud-pill role-pill" id="hudRolePill">ROLE</div>
+      <div class="hud-pill timer-pill" id="hudTimer">03:00</div>
+      <div class="hud-pill stats-pill">
+        <span>Zásilky: <strong id="hudTasks">0/3</strong></span>
+        <span class="sep">|</span>
+        <span>Agenti: <strong id="hudAgents">1/1</strong></span>
+      </div>
+      <button id="muteBtn" class="hud-btn" title="Ztlumit zvuk [M]">🔊</button>
+    </div>
+
+    <!-- Banner události v davu -->
+    <div id="eventBanner" class="event-banner hidden">
+      <div class="event-title" id="eventTitle">Událost</div>
+      <div class="event-sub" id="eventSub">Instrukce</div>
+    </div>
+
+    <!-- Krátké notifikace -->
+    <div id="toastStack" class="toast-stack"></div>
+
+    <!-- Taktická minimapa -->
+    <div id="minimapWidget" class="minimap-widget">
+      <div class="minimap-head">
+        <span id="minimapDistrict">Město</span>
+        <span id="minimapZoom" class="minimap-zoom hidden">1.0×</span>
+      </div>
+      <canvas id="minimapCanvas" width="240" height="156"></canvas>
+    </div>
+
+    <!-- Odpočet -->
+    <div id="countdownBanner" class="countdown-banner hidden">3</div>
+
+    <!-- Dossier karta pro Odstřelovače -->
+    <div id="dossierCard" class="dossier-card hidden">
+      <div class="dossier-title">DOSSIER: HLEDANÝ AGENT</div>
+      <canvas id="dossierCanvas" width="110" height="110"></canvas>
+      <div id="dossierTimer" class="dossier-timer">7 s</div>
+      <div id="dossierDesc" class="dossier-desc"></div>
+    </div>
+
+    <!-- Volba převleku pro Agenta po Dossieru -->
+    <div id="disguiseBar" class="disguise-bar hidden">
+      <div class="disguise-header">
+        <strong>Máš šanci změnit převlek!</strong>
+        <span id="disguiseTimer">20 s</span>
+        <span class="disguise-hint">Klávesa [1–6] nebo klik</span>
+      </div>
+      <div id="disguiseOptions" class="disguise-options"></div>
+    </div>
+
+    <!-- Spodní panel -->
+    <div class="hud-bottom">
+      <div class="mission-box" id="missionBox">
+        <div class="mission-label" id="missionLabel">ÚKOL</div>
+        <div class="mission-text" id="missionText">Připrav se…</div>
+      </div>
+
+      <div class="ability-box">
+        <button id="abilityBtn" class="ability-btn">
+          <span id="abilityIcon" class="ability-icon">⚡</span>
+          <div class="ability-meta">
+            <div id="abilityName" class="ability-name">Schopnost</div>
+            <div id="abilityKey" class="ability-key">[Q] Připravena</div>
+          </div>
+          <div id="abilityCdOverlay" class="ability-cd hidden"></div>
+        </button>
+        <button id="blendBtn" class="btn btn-small hidden" title="Sednout na lavičku nebo číst noviny">[C] Splynout</button>
+        <button id="disguiseToggleBtn" class="btn btn-small btn-warn hidden">[F] Převléknout</button>
+      </div>
+
+      <div class="ammo-box hidden" id="ammoBox">
+        <div class="ammo-dots" id="ammoDots"></div>
+        <div class="ammo-meta" id="ammoMeta">3/3 nábojů</div>
+      </div>
+
+      <div class="controls-hint" id="controlsHint"></div>
+    </div>
+  </div>
+
+  <!-- Konec kola -->
+  <div id="roundOverScreen" class="overlay hidden">
+    <div class="card roundover-card">
+      <div id="roWinnerBadge" class="badge">KONEC KOLA</div>
+      <h2 id="roTitle">Výsledek</h2>
+      <p id="roReason" class="subtitle"></p>
+
+      <div class="ro-section">
+        <h3>Odhalení agenti</h3>
+        <div id="roAgents" class="ro-agents"></div>
+      </div>
+
+      <div class="ro-section">
+        <h3>Průběžné skóre</h3>
+        <table class="score-table">
+          <thead>
+            <tr>
+              <th>Hráč</th>
+              <th>Role</th>
+              <th>Zásilky</th>
+              <th>Zásahy</th>
+              <th>Body</th>
+            </tr>
+          </thead>
+          <tbody id="roScoreBody"></tbody>
+        </table>
+      </div>
+
+      <div class="actions-row ro-actions">
+        <button id="roLobbyBtn" class="btn btn-secondary hidden">Zpět do lobby (střídat role)</button>
+        <button id="roNextBtn" class="btn btn-primary hidden">Další kolo hned</button>
+        <span id="roWaitingHost" class="lobby-status hidden">Čekání na hostitele…</span>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/client.js"></script>
+</body>
+</html>

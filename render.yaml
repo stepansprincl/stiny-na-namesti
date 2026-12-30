@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: stiny-na-namesti
+    runtime: node
+    plan: free
+    buildCommand: node --check server/index.js
+    startCommand: node server/index.js
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: 22
